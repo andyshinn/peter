@@ -10,6 +10,14 @@
 
 **Spec refinement during planning:** The spec mentioned writing a custom `TieredButton`. After review, MeshCore's existing `MomentaryButton` helper already supports CLICK (= SHORT), DOUBLE_CLICK (= DOUBLE), and LONG_PRESS (= LONG) events plus an `isPressed()` query — exactly what we need after dropping `VERY_LONG`. This plan uses `MomentaryButton` directly. No design change.
 
+**Post-Task-1 lessons folded back in:** After Task 1 implementation, six necessary deviations from the original plan were identified and validated. These are now baked into Tasks 1 and 12 below:
+1. MeshCore tag is `repeater-v1.15.0`, not `v1.15.0` (plain `v1.15.0` does not exist as a tag).
+2. `[common]` needs RadioLib suppression flags + LoRa defaults to compile.
+3. Variant inis must pin `platform_packages = framework-arduinoadafruitnrf52 @ 1.10700.0`.
+4. `boards/seeed-xiao-afruitnrf52-nrf52840.json` must be vendored locally with `"variants_dir": "variants"` added.
+5. `variants/Seeed_XIAO_nRF52840/variant.{h,cpp}` must be vendored from upstream `MeshCore/variants/ikoka_handheld_nrf/`.
+6. Each variant env needs `-I .pio/libdeps/<env_name>/MeshCore/lib/ed25519`, `-I .pio/libdeps/<env_name>/MeshCore/variants/<mc_variant>`, and `lib_extra_dirs = .pio/libdeps/<env_name>/MeshCore/lib`.
+
 ---
 
 ## File Structure
@@ -1687,6 +1695,8 @@ git commit -m "feat: PeterHibernate using nRF52 System OFF, wake by reset"
 [env:ikoka_stick_nrf]
 extends = common
 platform = nordicnrf52
+platform_packages =
+    framework-arduinoadafruitnrf52 @ 1.10700.0
 board = seeed-xiao-afruitnrf52-nrf52840
 board_build.ldscript = boards/nrf52840_s140_v7.ld
 debug_tool = jlink
@@ -1718,11 +1728,17 @@ build_flags =
     -D LORA_TX_POWER=20
     -D MANUFACTURER_STRING='"peter (Ikoka Stick E22-30dBm)"'
     -UENV_INCLUDE_GPS
+    -I .pio/libdeps/ikoka_stick_nrf/MeshCore/lib/ed25519
+    -I .pio/libdeps/ikoka_stick_nrf/MeshCore/variants/ikoka_stick_nrf
 lib_deps =
     ${common.lib_deps}
     adafruit/Adafruit SSD1306 @ ^2.5.13
     densaugeo/base64 @ ~1.4.0
+lib_extra_dirs =
+    .pio/libdeps/ikoka_stick_nrf/MeshCore/lib
 ```
+
+Note: this env reuses the project-level `boards/seeed-xiao-afruitnrf52-nrf52840.json` and `variants/Seeed_XIAO_nRF52840/` vendored during Task 1 — same Xiao board, same Adafruit framework variant. Only the `MC_VARIANT` define and a few pin / rotation values differ from the handheld env.
 
 - [ ] **Step 2: Write `scripts/version.py`**
 
