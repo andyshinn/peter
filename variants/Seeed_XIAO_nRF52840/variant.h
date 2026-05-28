@@ -33,9 +33,16 @@ extern "C"
 
 #define LED_RED                 (11)
 #define LED_GREEN               (13)
-#define LED_BLUE                (12)
+// LED_BLUE redefined to -1 to neutralize Bluefruit's auto-conn-LED toggle
+// (the Adafruit BSP starts Bluefruit for DFU OTA support, and its blinky
+// timer calls `digitalToggle(LED_BLUE)` continuously while advertising).
+// digitalWrite bounds-checks and no-ops on invalid pins. PeterLeds uses
+// PETER_LED_BLUE (defined in PeterLeds.h) to address the same physical
+// pin 12 without Bluefruit interference.
+#define LED_BLUE                (-1)
+#define PETER_LED_BLUE          (12)
 
-#define LED_STATE_ON            (1)     // State when LED is litted
+#define LED_STATE_ON            (0)     // Xiao nRF52840 RGB LED is common-anode: LOW = lit
 
 // Buttons
 #define PIN_BUTTON1             (PINS_COUNT)
