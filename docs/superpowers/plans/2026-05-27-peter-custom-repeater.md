@@ -10,13 +10,15 @@
 
 **Spec refinement during planning:** The spec mentioned writing a custom `TieredButton`. After review, MeshCore's existing `MomentaryButton` helper already supports CLICK (= SHORT), DOUBLE_CLICK (= DOUBLE), and LONG_PRESS (= LONG) events plus an `isPressed()` query — exactly what we need after dropping `VERY_LONG`. This plan uses `MomentaryButton` directly. No design change.
 
-**Post-Task-1 lessons folded back in:** After Task 1 implementation, six necessary deviations from the original plan were identified and validated. These are now baked into Tasks 1 and 12 below:
+**Post-implementation lessons folded back in:** Several necessary deviations from the original plan have been identified and validated. These are baked into Task 1 and Task 12 below:
 1. MeshCore tag is `repeater-v1.15.0`, not `v1.15.0` (plain `v1.15.0` does not exist as a tag).
 2. `[common]` needs RadioLib suppression flags + LoRa defaults to compile.
 3. Variant inis must pin `platform_packages = framework-arduinoadafruitnrf52 @ 1.10700.0`.
 4. `boards/seeed-xiao-afruitnrf52-nrf52840.json` must be vendored locally with `"variants_dir": "variants"` added.
 5. `variants/Seeed_XIAO_nRF52840/variant.{h,cpp}` must be vendored from upstream `MeshCore/variants/ikoka_handheld_nrf/`.
 6. Each variant env needs `-I .pio/libdeps/<env_name>/MeshCore/lib/ed25519`, `-I .pio/libdeps/<env_name>/MeshCore/variants/<mc_variant>`, and `lib_extra_dirs = .pio/libdeps/<env_name>/MeshCore/lib`.
+7. Each variant env needs `ed25519` in `lib_deps` (linker symbols needed by Identity.cpp once PeterMesh is in play).
+8. Each variant env needs `-D MAX_NEIGHBOURS=50` (peter doesn't inherit MeshCore's `nrf52_base`, so this otherwise compiles out all neighbour-tracking code).
 
 ---
 
@@ -1727,6 +1729,7 @@ build_flags =
     -D PIN_USER_BTN=0
     -D LORA_TX_POWER=20
     -D MANUFACTURER_STRING='"peter (Ikoka Stick E22-30dBm)"'
+    -D MAX_NEIGHBOURS=50
     -UENV_INCLUDE_GPS
     -I .pio/libdeps/ikoka_stick_nrf/MeshCore/lib/ed25519
     -I .pio/libdeps/ikoka_stick_nrf/MeshCore/variants/ikoka_stick_nrf
