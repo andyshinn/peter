@@ -12,25 +12,25 @@
 #endif
 
 #define BOOT_SCREEN_MILLIS  4000
-#define DEFAULT_AUTO_OFF_MS 20000UL
 #define LONG_PRESS_MS       800
 
 // MomentaryButton constructor args: pin, long-press threshold (ms),
-// reverse polarity (false = active-low), enable internal pull-up.
-// Both Ikoka variants tie PIN_USER_BTN=D0 to ground when pressed and rely
-// on the MCU's internal pull-up.
+// reverse polarity (true = active-low: LOW means pressed),
+// enable internal pull resistor (true = pull-up for active-low buttons).
+// Both Ikoka variants tie PIN_USER_BTN=D0 to ground when pressed,
+// so we need active-low with internal pull-up.
 PeterUI::PeterUI(DisplayDriver& display, PeterMesh& mesh, PeterLeds& leds)
     : _display(display),
       _mesh(mesh),
       _leds(leds),
-      _button(PIN_USER_BTN, LONG_PRESS_MS, /*reverse=*/false, /*pulldownup=*/true) {}
+      _button(PIN_USER_BTN, LONG_PRESS_MS, /*reverse=*/true, /*pulldownup=*/true) {}
 
 void PeterUI::begin(const char* build_date, const char* firmware_version) {
     _button.begin();
     _display.turnOn();
     _screen_on = true;
     _boot_until = millis() + BOOT_SCREEN_MILLIS;
-    _auto_off_at = millis() + DEFAULT_AUTO_OFF_MS;
+    _auto_off_at = millis() + autoOffMs();
     _next_refresh = 0;
 
     char tmp[48];
@@ -41,10 +41,17 @@ void PeterUI::begin(const char* build_date, const char* firmware_version) {
     snprintf(_version_info, sizeof(_version_info), "%s (%s)", tmp, build_date);
 }
 
+unsigned long PeterUI::autoOffMs() const {
+    uint16_t secs = _mesh.getPeterPrefs().screen_sleep_secs;
+    if (secs == 0) secs = 20;       // safety: never 0
+    if (secs > 600) secs = 600;     // safety cap: 10 min
+    return (unsigned long)secs * 1000UL;
+}
+
 void PeterUI::wakeScreen() {
     _display.turnOn();
     _screen_on = true;
-    _auto_off_at = millis() + DEFAULT_AUTO_OFF_MS;
+    _auto_off_at = millis() + autoOffMs();
     _next_refresh = 0;
 }
 
@@ -97,7 +104,7 @@ void PeterUI::loop() {
             // During boot splash, any press skips to home
             _boot_until = millis();
         } else {
-            _auto_off_at = millis() + DEFAULT_AUTO_OFF_MS;
+            _auto_off_at = millis() + autoOffMs();
             switch (evt) {
                 case BUTTON_EVENT_CLICK:
                     _screen = (Screen)((_screen + 1) % SCREEN_COUNT);
@@ -301,7 +308,7 @@ void PeterUI::renderNeighbors() {
         snprintf(prefix, sizeof(prefix), "%02x%02x",
                  arr[i].id.pub_key[0], arr[i].id.pub_key[1]);
         float snr = arr[i].snr / 4.0f;
-        uint32_t now = millis() / 1000UL;  // approx; not RTC. Good enough for display.
+        uint32_t now = _mesh.getCurrentRtcTime();
         uint32_t age = now > arr[i].heard_timestamp ? now - arr[i].heard_timestamp : 0;
         if (age >= 3600) {
             snprintf(buf, sizeof(buf), "%s %+.1f %luh", prefix, snr, (unsigned long)(age / 3600));

@@ -39,6 +39,7 @@ private:
     char _toast_buf[32] = {0};
     bool _toast_active = false;
 
+    unsigned long autoOffMs() const;
     void wakeScreen();
     void sleepScreen();
     void renderBoot();

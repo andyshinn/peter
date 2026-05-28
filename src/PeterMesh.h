@@ -285,6 +285,7 @@ public:
   uint32_t getTotalAirTimeSecs() const;
   uint32_t getTotalUpTimeSecs() const;
   int16_t  getNoiseFloor() const;
+  uint32_t getCurrentRtcTime() const;
 
   // To check if there is pending work
   bool hasPendingWork() const;

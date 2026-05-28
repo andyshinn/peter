@@ -1368,6 +1368,7 @@ uint16_t PeterMesh::getErrEvents() const       { return _err_flags; }
 uint32_t PeterMesh::getTotalAirTimeSecs() const{ return getTotalAirTime() / 1000; }
 uint32_t PeterMesh::getTotalUpTimeSecs() const { return uptime_millis / 1000; }
 int16_t  PeterMesh::getNoiseFloor() const      { return (int16_t)_radio->getNoiseFloor(); }
+uint32_t PeterMesh::getCurrentRtcTime() const  { return getRTCClock()->getCurrentTime(); }
 
 uint16_t PeterMesh::getNeighborCount() const {
 #if MAX_NEIGHBOURS

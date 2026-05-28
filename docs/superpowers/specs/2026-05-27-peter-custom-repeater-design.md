@@ -31,7 +31,7 @@ Initial target hardware: Ikoka Nano Handheld (nRF52) and Ikoka Stick (nRF52). Pr
 MeshCore is added as a versioned PlatformIO library dependency:
 
 ```ini
-lib_deps = https://github.com/meshcore-dev/MeshCore.git#v1.15.0
+lib_deps = https://github.com/meshcore-dev/MeshCore.git#repeater-v1.15.0
 ```
 
 MeshCore's `library.json` runs `build_as_lib.py`, which interprets several CPP defines to compose the source filter:
@@ -297,7 +297,7 @@ build_flags =
   -D FIRMWARE_BUILD_DATE='"27 May 2026"'
   -I src
 lib_deps =
-  https://github.com/meshcore-dev/MeshCore.git#v1.15.0
+  https://github.com/meshcore-dev/MeshCore.git#repeater-v1.15.0
 
 [env:ikoka_handheld_nrf]
 extends = common
