@@ -1,6 +1,5 @@
 #include <Arduino.h>   // needed for PlatformIO
 #include <Mesh.h>
-#include <Wire.h>
 
 #ifdef NRF52_PLATFORM
 #include <bluefruit.h>
@@ -10,10 +9,8 @@
 #include "PeterLeds.h"
 #include "PeterUI.h"
 
-// --- debug/self-test patch -------------------------------------------------
-// One-shot hardware diagnostic. Runs once at boot before normal init so any
-// crashes during radio_init / display init don't hide the readings. Revert
-// this block before merging — see debug/self-test branch.
+#if 0   // debug/self-test scaffolding — kept commented for future hardware bring-up
+#include <Wire.h>
 static void peter_self_test() {
   Serial.println();
   Serial.println("===== peter self-test =====");
@@ -125,7 +122,7 @@ static void peter_self_test() {
   Serial.println("===== self-test done =====");
   Serial.println();
 }
-// --- end debug/self-test ---------------------------------------------------
+#endif   // debug/self-test scaffolding
 
 StdRNG fast_rng;
 SimpleMeshTables tables;
@@ -167,17 +164,7 @@ void setup() {
   Bluefruit.autoConnLed(false);
 #endif
 
-  // Boot countdown — printing once per second so once the host's USB CDC
-  // enumerates, the operator sees the device is alive and has a clear cue
-  // for when the self-test will run.
-  for (int i = 10; i > 0; i--) {
-    Serial.print("peter debug boot... ");
-    Serial.print(i);
-    Serial.println("s to self-test");
-    delay(1000);
-  }
-
-  peter_self_test();
+  delay(1000);   // brief settle so first Serial print after boot lands cleanly
 
   board.begin();
 
