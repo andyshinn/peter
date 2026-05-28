@@ -14,15 +14,15 @@
 #define DEFAULT_AUTO_OFF_MS 20000UL
 #define LONG_PRESS_MS       800
 
+// MomentaryButton constructor args: pin, long-press threshold (ms),
+// reverse polarity (false = active-low), enable internal pull-up.
+// Both Ikoka variants tie PIN_USER_BTN=D0 to ground when pressed and rely
+// on the MCU's internal pull-up.
 PeterUI::PeterUI(DisplayDriver& display, PeterMesh& mesh, PeterLeds& leds)
     : _display(display),
       _mesh(mesh),
       _leds(leds),
-      _button(PIN_USER_BTN, LONG_PRESS_MS) {}
-
-// NOTE on MomentaryButton polarity: the default ctor assumes active-low with
-// pull-up enabled, which matches both Ikoka variants' PIN_USER_BTN=D0 wiring.
-// If a future variant uses an active-high button, pass `reverse=true` here.
+      _button(PIN_USER_BTN, LONG_PRESS_MS, /*reverse=*/false, /*pulldownup=*/true) {}
 
 void PeterUI::begin(const char* build_date, const char* firmware_version) {
     _button.begin();
@@ -53,13 +53,20 @@ void PeterUI::sleepScreen() {
 }
 
 void PeterUI::showToast(const char* msg, unsigned long duration_ms) {
-    _toast_msg = msg;
+    if (msg) {
+        strncpy(_toast_buf, msg, sizeof(_toast_buf) - 1);
+        _toast_buf[sizeof(_toast_buf) - 1] = 0;
+        _toast_active = true;
+    }
     _toast_until = millis() + duration_ms;
     _next_refresh = 0;
 }
 
 void PeterUI::onRx() {
-    _next_refresh = 0;  // refresh sooner
+    // Force a refresh on the next loop iteration, but do NOT wake the display.
+    // A repeater receiving traffic shouldn't flash on every packet — LED scheme
+    // handles activity indication; display stays asleep until user button press.
+    _next_refresh = 0;
 }
 
 void PeterUI::onAdvertSent() {
@@ -80,7 +87,10 @@ void PeterUI::loop() {
     int evt = _button.check();
     if (evt != BUTTON_EVENT_NONE) {
         if (_wake_press_active) {
-            // Swallow the event produced by the wake-press
+            // Swallow the event produced by the wake-press regardless of type
+            // (CLICK, DOUBLE_CLICK, or LONG_PRESS). Verified safe: MomentaryButton
+            // zeros its down_at timestamp when LONG_PRESS fires, so the eventual
+            // release does not generate a phantom CLICK on the second iteration.
             _wake_press_active = false;
         } else if (millis() < _boot_until) {
             // During boot splash, any press skips to home
@@ -128,8 +138,10 @@ void PeterUI::loop() {
                 case SCREEN_POWER:     renderPower();     break;
                 default: break;
             }
-            if (_toast_msg && millis() < _toast_until) {
+            if (_toast_active && millis() < _toast_until) {
                 renderToast();
+            } else if (_toast_active && millis() >= _toast_until) {
+                _toast_active = false;
             }
         }
         _display.endFrame();
@@ -176,8 +188,8 @@ void PeterUI::renderPower()     { renderStatusBar("POWER"); }
 
 void PeterUI::renderToast() {
     _display.setColor(DisplayDriver::LIGHT);
-    _display.setCursor(0, 56);
-    _display.print(_toast_msg);
+    _display.setCursor(0, _display.height() - 8);
+    _display.print(_toast_buf);
 }
 
 void PeterUI::dispatchLong() {

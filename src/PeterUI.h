@@ -36,7 +36,8 @@ private:
 
     // Toast overlay
     unsigned long _toast_until = 0;
-    const char* _toast_msg = nullptr;
+    char _toast_buf[32] = {0};
+    bool _toast_active = false;
 
     void wakeScreen();
     void sleepScreen();
