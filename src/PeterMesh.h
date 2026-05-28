@@ -34,6 +34,9 @@
 #include <helpers/TxtDataHelpers.h>
 #include <helpers/RegionMap.h>
 #include "RateLimiter.h"
+#include "IPeterEvents.h"
+#include "PeterStats.h"
+#include "PeterPrefs.h"
 
 #ifdef WITH_BRIDGE
 extern AbstractBridge* bridge;
@@ -113,6 +116,10 @@ class PeterMesh : public mesh::Mesh, public CommonCLICallbacks {
   uint8_t pending_sf;
   uint8_t pending_cr;
   int  matching_peer_indexes[MAX_CLIENTS];
+  IPeterEvents* _events = nullptr;
+  EmaTracker _ema_rssi{0.125f};
+  EmaTracker _ema_snr{0.125f};
+  PeterPrefs _peter_prefs;
 #if defined(WITH_RS232_BRIDGE)
   RS232Bridge bridge;
 #elif defined(WITH_ESPNOW_BRIDGE)
@@ -176,6 +183,23 @@ protected:
   void sendFloodReply(mesh::Packet* packet, unsigned long delay_millis, uint8_t path_hash_size);
 
 public:
+  void setEventListener(IPeterEvents* listener) { _events = listener; }
+  bool isRepeatingEnabled() const { return _peter_prefs.repeating_enabled; }
+  void setRepeatingEnabled(bool enabled);
+  void setScreenSleepEnabled(bool enabled);
+  const PeterPrefs& getPeterPrefs() const { return _peter_prefs; }
+  PeterPrefs& mutPeterPrefs() { return _peter_prefs; }
+  float getEmaRssi() const { return _ema_rssi.value(); }
+  float getEmaSnr() const { return _ema_snr.value(); }
+  void resetEmaStats() { _ema_rssi.reset(); _ema_snr.reset(); }
+  void pruneStaleNeighbors(uint32_t max_age_secs);
+  void loadPeterPrefs();
+  void savePeterPrefs();
+#if MAX_NEIGHBOURS
+  const NeighbourInfo* getNeighbours() const { return neighbours; }
+  int getMaxNeighbours() const { return MAX_NEIGHBOURS; }
+#endif
+
   PeterMesh(mesh::MainBoard& board, mesh::Radio& radio, mesh::MillisecondClock& ms, mesh::RNG& rng, mesh::RTCClock& rtc, mesh::MeshTables& tables);
 
   void begin(FILESYSTEM* fs);

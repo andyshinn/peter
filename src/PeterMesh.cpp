@@ -43,6 +43,8 @@
 
 #define FIRMWARE_VER_LEVEL       2
 
+#define PETER_PREFS_FILE "/peter_prefs"
+
 #define REQ_TYPE_GET_STATUS         0x01 // same as _GET_STATS
 #define REQ_TYPE_KEEP_ALIVE         0x02
 #define REQ_TYPE_GET_TELEMETRY_DATA 0x03
@@ -427,6 +429,7 @@ void PeterMesh::sendFloodReply(mesh::Packet* packet, unsigned long delay_millis,
 }
 
 bool PeterMesh::allowPacketForward(const mesh::Packet *packet) {
+  if (!_peter_prefs.repeating_enabled) return false;
   if (_prefs.disable_fwd) return false;
   if (packet->isRouteFlood() && packet->getPathHashCount() >= _prefs.flood_max) return false;
   if (packet->isRouteFlood() && recv_pkt_region == NULL) {
@@ -460,6 +463,9 @@ const char *PeterMesh::getLogDateTime() {
 }
 
 void PeterMesh::logRxRaw(float snr, float rssi, const uint8_t raw[], int len) {
+    _ema_rssi.add(rssi);
+    _ema_snr.add(snr);
+    if (_events) _events->onRx();
 #if MESH_PACKET_LOGGING
   Serial.print(getLogDateTime());
   Serial.print(" RAW: ");
@@ -968,6 +974,8 @@ void PeterMesh::begin(FILESYSTEM *fs) {
 #if ENV_INCLUDE_GPS == 1
   applyGpsPrefs();
 #endif
+
+  loadPeterPrefs();
 }
 
 void PeterMesh::sendFloodScoped(const TransportKey& scope, mesh::Packet* pkt, uint32_t delay_millis, uint8_t path_hash_size) {
@@ -1015,6 +1023,7 @@ void PeterMesh::sendSelfAdvertisement(int delay_millis, bool flood) {
   } else {
     MESH_DEBUG_PRINTLN("ERROR: unable to create advertisement packet!");
   }
+  if (_events) _events->onAdvertSent();
 }
 
 void PeterMesh::updateAdvertTimer() {
@@ -1307,4 +1316,37 @@ bool PeterMesh::hasPendingWork() const {
   if (bridge.isRunning()) return true;  // bridge needs WiFi radio, can't sleep
 #endif
   return _mgr->getOutboundTotal() > 0;
+}
+
+void PeterMesh::setRepeatingEnabled(bool enabled) {
+  if (_peter_prefs.repeating_enabled == enabled) return;
+  _peter_prefs.repeating_enabled = enabled;
+  savePeterPrefs();
+}
+
+void PeterMesh::setScreenSleepEnabled(bool enabled) {
+  if (_peter_prefs.screen_sleep_enabled == enabled) return;
+  _peter_prefs.screen_sleep_enabled = enabled;
+  savePeterPrefs();
+}
+
+void PeterMesh::pruneStaleNeighbors(uint32_t max_age_secs) {
+#if MAX_NEIGHBOURS
+  uint32_t now = getRTCClock()->getCurrentTime();
+  for (int i = 0; i < MAX_NEIGHBOURS; i++) {
+    if (neighbours[i].advert_timestamp != 0
+        && (now - neighbours[i].heard_timestamp) > max_age_secs) {
+      neighbours[i].advert_timestamp = 0;
+      neighbours[i].heard_timestamp = 0;
+    }
+  }
+#endif
+}
+
+void PeterMesh::loadPeterPrefs() {
+  _peter_prefs.loadFromFile(_fs, PETER_PREFS_FILE);
+}
+
+void PeterMesh::savePeterPrefs() {
+  _peter_prefs.saveToFile(_fs, PETER_PREFS_FILE);
 }
