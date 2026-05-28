@@ -1,4 +1,5 @@
 #include "PeterUI.h"
+#include "PeterHibernate.h"
 
 #ifdef DISPLAY_CLASS
 
@@ -374,9 +375,8 @@ void PeterUI::dispatchLong() {
             break;
         }
         case SCREEN_POWER:
-            showToast("Hibernate stub", 1500);
-            // Task 11 replaces this with PeterHibernate::enter()
-            break;
+            PeterHibernate::enter(_mesh, _leds, _display);
+            break;  // unreachable
         default:
             break;
     }
