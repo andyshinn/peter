@@ -1734,11 +1734,12 @@ lib_deps =
     ${common.lib_deps}
     adafruit/Adafruit SSD1306 @ ^2.5.13
     densaugeo/base64 @ ~1.4.0
+    ed25519
 lib_extra_dirs =
     .pio/libdeps/ikoka_stick_nrf/MeshCore/lib
 ```
 
-Note: this env reuses the project-level `boards/seeed-xiao-afruitnrf52-nrf52840.json` and `variants/Seeed_XIAO_nRF52840/` vendored during Task 1 — same Xiao board, same Adafruit framework variant. Only the `MC_VARIANT` define and a few pin / rotation values differ from the handheld env.
+Note: this env reuses the project-level `boards/seeed-xiao-afruitnrf52-nrf52840.json` and `variants/Seeed_XIAO_nRF52840/` vendored during Task 1 — same Xiao board, same Adafruit framework variant. Only the `MC_VARIANT` define and a few pin / rotation values differ from the handheld env. The `ed25519` lib_dep entry is required (without it, the linker fails on `ed25519_create_keypair` symbols pulled in by `Identity.cpp` via `PeterMesh.cpp`).
 
 - [ ] **Step 2: Write `scripts/version.py`**
 
