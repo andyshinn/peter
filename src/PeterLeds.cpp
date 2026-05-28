@@ -18,9 +18,9 @@ void PeterLeds::writeGreen(bool on) {
 }
 
 void PeterLeds::writeBlue(bool on) {
-#ifdef LED_BLUE
-    if (LED_BLUE >= 0) {
-        digitalWrite(LED_BLUE, on ? LED_STATE_ON : !LED_STATE_ON);
+#ifdef PETER_LED_BLUE
+    if (PETER_LED_BLUE >= 0) {
+        digitalWrite(PETER_LED_BLUE, on ? LED_STATE_ON : !LED_STATE_ON);
     }
     _blue_on = on;
 #endif
@@ -30,8 +30,8 @@ void PeterLeds::begin() {
 #ifdef LED_GREEN
     if (LED_GREEN >= 0) pinMode(LED_GREEN, OUTPUT);
 #endif
-#ifdef LED_BLUE
-    if (LED_BLUE >= 0) pinMode(LED_BLUE, OUTPUT);
+#ifdef PETER_LED_BLUE
+    if (PETER_LED_BLUE >= 0) pinMode(PETER_LED_BLUE, OUTPUT);
 #endif
     // Deliberately do NOT touch LED_RED — it is owned by MeshCore via P_LORA_TX_LED.
     writeGreen(false);
