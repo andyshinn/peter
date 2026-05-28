@@ -266,9 +266,78 @@ void PeterUI::renderStats() {
     snprintf(buf, sizeof(buf), "AIRTIME %.1f %%", pct);
     _display.setCursor(0, 52); _display.print(buf);
 }
-void PeterUI::renderNeighbors() { renderStatusBar("NEIGHBORS"); }
-void PeterUI::renderSleep()     { renderStatusBar("SCREEN SLEEP"); }
-void PeterUI::renderPower()     { renderStatusBar("POWER"); }
+void PeterUI::renderNeighbors() {
+    char buf[28];
+    snprintf(buf, sizeof(buf), "NEIGHBORS %u", (unsigned)_mesh.getNeighborCount());
+    renderStatusBar(buf);
+
+#if MAX_NEIGHBOURS
+    const NeighbourInfo* arr = _mesh.getNeighbours();
+    int picked[4] = {-1, -1, -1, -1};
+    for (int rank = 0; rank < 4; rank++) {
+        int best = -1;
+        for (int i = 0; i < _mesh.getMaxNeighbours(); i++) {
+            if (arr[i].advert_timestamp == 0) continue;
+            bool already = false;
+            for (int p : picked) if (p == i) { already = true; break; }
+            if (already) continue;
+            if (best == -1 || arr[i].heard_timestamp > arr[best].heard_timestamp) best = i;
+        }
+        picked[rank] = best;
+    }
+
+    int y = 14;
+    for (int rank = 0; rank < 4; rank++) {
+        int i = picked[rank];
+        if (i < 0) break;
+        char prefix[5];
+        snprintf(prefix, sizeof(prefix), "%02x%02x",
+                 arr[i].id.pub_key[0], arr[i].id.pub_key[1]);
+        float snr = arr[i].snr / 4.0f;
+        uint32_t now = millis() / 1000UL;  // approx; not RTC. Good enough for display.
+        uint32_t age = now > arr[i].heard_timestamp ? now - arr[i].heard_timestamp : 0;
+        if (age >= 3600) {
+            snprintf(buf, sizeof(buf), "%s %+.1f %luh", prefix, snr, (unsigned long)(age / 3600));
+        } else {
+            snprintf(buf, sizeof(buf), "%s %+.1f %lum", prefix, snr, (unsigned long)(age / 60));
+        }
+        _display.setCursor(0, y); _display.print(buf);
+        y += 10;
+    }
+#endif
+}
+
+void PeterUI::renderSleep() {
+    char buf[24];
+    renderStatusBar("SCREEN SLEEP");
+    _display.setTextSize(2);
+    _display.setCursor(0, 14);
+    if (_mesh.getPeterPrefs().screen_sleep_enabled) {
+        _display.setColor(DisplayDriver::GREEN);
+        _display.print("ENABLED");
+    } else {
+        _display.setColor(DisplayDriver::YELLOW);
+        _display.print("DISABLED");
+    }
+    _display.setColor(DisplayDriver::LIGHT);
+    _display.setTextSize(1);
+
+    snprintf(buf, sizeof(buf), "Auto-off  %u s", (unsigned)_mesh.getPeterPrefs().screen_sleep_secs);
+    _display.setCursor(0, 36); _display.print(buf);
+    _display.setCursor(0, 46); _display.print("Long-press to toggle");
+}
+
+void PeterUI::renderPower() {
+    renderStatusBar("POWER");
+    _display.setTextSize(2);
+    _display.setColor(DisplayDriver::YELLOW);
+    _display.setCursor(0, 14);
+    _display.print("HIBERNATE?");
+    _display.setColor(DisplayDriver::LIGHT);
+    _display.setTextSize(1);
+    _display.setCursor(0, 36); _display.print("Long-press to confirm");
+    _display.setCursor(0, 46); _display.print("Wake by reset button");
+}
 
 void PeterUI::renderToast() {
     _display.setColor(DisplayDriver::LIGHT);
