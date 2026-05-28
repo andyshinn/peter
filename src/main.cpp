@@ -2,6 +2,10 @@
 #include <Mesh.h>
 #include <Wire.h>
 
+#ifdef NRF52_PLATFORM
+#include <bluefruit.h>
+#endif
+
 #include "PeterMesh.h"
 #include "PeterLeds.h"
 #include "PeterUI.h"
@@ -154,7 +158,18 @@ static unsigned long userBtnDownAt = 0;
 
 void setup() {
   Serial.begin(115200);
-  delay(2500);   // longer wait so the host USB CDC enumerates before we print
+
+  // Disable Bluefruit's auto-toggle of LED_BLUE used for DFU/conn indication.
+  // Even if our project's variant.h sets LED_BLUE=-1, the BSP's bluefruit.cpp
+  // may have been compiled with LED_BLUE=12 baked in. This API call mutates
+  // the runtime _led_conn flag and stops the timer callback from toggling.
+#ifdef NRF52_PLATFORM
+  Bluefruit.autoConnLed(false);
+#endif
+
+  // Long boot delay so the operator can attach a serial monitor and observe
+  // the self-test output from the very first line.
+  delay(5000);
 
   peter_self_test();
 
