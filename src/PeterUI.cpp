@@ -346,7 +346,40 @@ void PeterUI::renderToast() {
 }
 
 void PeterUI::dispatchLong() {
-    // Stubbed here; populated in Task 10.
+    switch (_screen) {
+        case SCREEN_HOME:
+            _mesh.sendSelfAdvertisement(500, /*flood=*/true);
+            showToast("Flood advert", 1500);
+            break;
+        case SCREEN_RADIO: {
+            bool now = !_mesh.isRepeatingEnabled();
+            _mesh.setRepeatingEnabled(now);
+            _leds.setRepeatingEnabled(now);
+            showToast(now ? "Repeating ON" : "Repeating OFF", 1500);
+            break;
+        }
+        case SCREEN_STATS:
+            _mesh.clearStats();
+            _mesh.resetEmaStats();
+            showToast("Stats cleared", 1500);
+            break;
+        case SCREEN_NEIGHBORS:
+            _mesh.pruneStaleNeighbors(24UL * 3600UL);
+            showToast("Pruned >24h", 1500);
+            break;
+        case SCREEN_SLEEP: {
+            bool now = !_mesh.getPeterPrefs().screen_sleep_enabled;
+            _mesh.setScreenSleepEnabled(now);
+            showToast(now ? "Sleep ON" : "Sleep OFF", 1500);
+            break;
+        }
+        case SCREEN_POWER:
+            showToast("Hibernate stub", 1500);
+            // Task 11 replaces this with PeterHibernate::enter()
+            break;
+        default:
+            break;
+    }
 }
 
 #endif // DISPLAY_CLASS
