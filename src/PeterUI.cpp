@@ -172,9 +172,15 @@ void PeterUI::renderBoot() {
     _display.setCursor((_display.width() - w) / 2, 6);
     _display.print(name);
     _display.setTextSize(1);
-    w = _display.getTextWidth(_version_info);
+    char vbuf[64];
+#ifdef FIRMWARE_GIT_SHA
+    snprintf(vbuf, sizeof(vbuf), "%s-%s", _version_info, FIRMWARE_GIT_SHA);
+#else
+    snprintf(vbuf, sizeof(vbuf), "%s", _version_info);
+#endif
+    w = _display.getTextWidth(vbuf);
     _display.setCursor((_display.width() - w) / 2, 30);
-    _display.print(_version_info);
+    _display.print(vbuf);
     const char* role = "< Repeater >";
     w = _display.getTextWidth(role);
     _display.setCursor((_display.width() - w) / 2, 44);
