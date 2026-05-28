@@ -1,14 +1,14 @@
 #include "PeterPrefs.h"
-#include <string.h>
 
-void PeterPrefs::loadFromBuffer(const uint8_t* buf, size_t len) {
+bool PeterPrefs::loadFromBuffer(const uint8_t* buf, size_t len) {
     if (len < 5 || buf[0] != CURRENT_VERSION) {
         *this = PeterPrefs{};   // revert to defaults
-        return;
+        return false;
     }
     repeating_enabled    = buf[1] != 0;
     screen_sleep_enabled = buf[2] != 0;
     screen_sleep_secs    = (uint16_t)buf[3] | ((uint16_t)buf[4] << 8);
+    return true;
 }
 
 size_t PeterPrefs::saveToBuffer(uint8_t* buf, size_t cap) const {
@@ -23,6 +23,7 @@ size_t PeterPrefs::saveToBuffer(uint8_t* buf, size_t cap) const {
 
 #ifndef UNIT_TEST
 #include <Arduino.h>
+using namespace Adafruit_LittleFS_Namespace;
 
 bool PeterPrefs::loadFromFile(PETER_FILESYSTEM* fs, const char* path) {
     auto f = fs->open(path);
@@ -30,7 +31,7 @@ bool PeterPrefs::loadFromFile(PETER_FILESYSTEM* fs, const char* path) {
     uint8_t buf[16];
     size_t n = f.read(buf, sizeof(buf));
     f.close();
-    loadFromBuffer(buf, n);
+    if (!loadFromBuffer(buf, n)) return false;
     return true;
 }
 

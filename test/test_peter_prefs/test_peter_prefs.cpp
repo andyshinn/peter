@@ -1,6 +1,5 @@
 #include <unity.h>
 #include "PeterPrefs.h"
-#include <cstring>
 
 void setUp() {}
 void tearDown() {}
@@ -8,7 +7,7 @@ void tearDown() {}
 void test_defaults_when_buffer_invalid() {
     PeterPrefs prefs;
     uint8_t empty[64] = {0};
-    prefs.loadFromBuffer(empty, 0);  // empty buffer -> defaults
+    TEST_ASSERT_FALSE(prefs.loadFromBuffer(empty, 0));  // empty buffer -> defaults
     TEST_ASSERT_TRUE(prefs.repeating_enabled);
     TEST_ASSERT_TRUE(prefs.screen_sleep_enabled);
     TEST_ASSERT_EQUAL_UINT16(20, prefs.screen_sleep_secs);
@@ -22,10 +21,10 @@ void test_round_trip() {
 
     uint8_t buf[64];
     size_t n = orig.saveToBuffer(buf, sizeof(buf));
-    TEST_ASSERT_GREATER_THAN(0, n);
+    TEST_ASSERT_EQUAL(5, n);
 
     PeterPrefs loaded;
-    loaded.loadFromBuffer(buf, n);
+    TEST_ASSERT_TRUE(loaded.loadFromBuffer(buf, n));
     TEST_ASSERT_FALSE(loaded.repeating_enabled);
     TEST_ASSERT_FALSE(loaded.screen_sleep_enabled);
     TEST_ASSERT_EQUAL_UINT16(45, loaded.screen_sleep_secs);
@@ -39,7 +38,19 @@ void test_version_mismatch_reverts_to_defaults() {
     buf[3] = 100; buf[4] = 0;  // screen_sleep_secs = 100
 
     PeterPrefs prefs;
-    prefs.loadFromBuffer(buf, 16);
+    TEST_ASSERT_FALSE(prefs.loadFromBuffer(buf, 16));
+    TEST_ASSERT_TRUE(prefs.repeating_enabled);
+    TEST_ASSERT_TRUE(prefs.screen_sleep_enabled);
+    TEST_ASSERT_EQUAL_UINT16(20, prefs.screen_sleep_secs);
+}
+
+void test_truncated_buffer_reverts_to_defaults() {
+    uint8_t buf[4] = {
+        PeterPrefs::CURRENT_VERSION,  // valid version
+        0, 0, 99,                      // valid bytes
+    };
+    PeterPrefs prefs;
+    TEST_ASSERT_FALSE(prefs.loadFromBuffer(buf, 4));  // len == 4, just short
     TEST_ASSERT_TRUE(prefs.repeating_enabled);
     TEST_ASSERT_TRUE(prefs.screen_sleep_enabled);
     TEST_ASSERT_EQUAL_UINT16(20, prefs.screen_sleep_secs);
@@ -50,5 +61,6 @@ int main() {
     RUN_TEST(test_defaults_when_buffer_invalid);
     RUN_TEST(test_round_trip);
     RUN_TEST(test_version_mismatch_reverts_to_defaults);
+    RUN_TEST(test_truncated_buffer_reverts_to_defaults);
     return UNITY_END();
 }
