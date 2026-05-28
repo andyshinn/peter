@@ -32,12 +32,20 @@ private:
     unsigned long _next_refresh = 0;
     bool _screen_on = false;
     bool _wake_press_active = false;
-    char _version_info[48] = {0};
+    char _version_info[24] = {0};
+    char _build_date_info[20] = {0};
 
     // Toast overlay
     unsigned long _toast_until = 0;
     char _toast_buf[32] = {0};
     bool _toast_active = false;
+
+    // Battery rolling average (sampled at ~5s intervals)
+    static constexpr uint8_t BATT_SAMPLE_COUNT = 4;
+    uint16_t _batt_samples_mv[BATT_SAMPLE_COUNT] = {0};
+    uint8_t _batt_sample_idx = 0;
+    uint8_t _batt_filled = 0;
+    unsigned long _next_batt_sample_ms = 0;
 
     unsigned long autoOffMs() const;
     void wakeScreen();
@@ -50,7 +58,8 @@ private:
     void renderSleep();
     void renderPower();
     void renderToast();
-    void renderStatusBar(const char* title);
+    void renderStatusBar(const char* title, DisplayDriver::Color title_color = DisplayDriver::GREEN);
+    uint16_t avgBattMilliVolts();
     void dispatchLong();
 
 public:

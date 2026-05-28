@@ -224,6 +224,10 @@ void setup() {
   peter_leds.setRepeatingEnabled(the_mesh.isRepeatingEnabled());
   event_bus.add(&peter_leds);
 #ifdef DISPLAY_CLASS
+  // begin() runs the SSD1306 init sequence (and Wire.begin() internally).
+  // Must be called before PeterUI uses the display via its DisplayDriver&
+  // reference, which has no begin() method on the base class.
+  display.begin();
   peter_ui.begin(FIRMWARE_BUILD_DATE, FIRMWARE_VERSION);
   event_bus.add(&peter_ui);
 #endif

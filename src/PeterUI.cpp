@@ -27,18 +27,28 @@ PeterUI::PeterUI(DisplayDriver& display, PeterMesh& mesh, PeterLeds& leds)
 
 void PeterUI::begin(const char* build_date, const char* firmware_version) {
     _button.begin();
+    // NOTE: display.begin() runs the SSD1306 init sequence and must be
+    // called before turnOn() — that happens in main.cpp where the
+    // concrete `display` global is in scope (DisplayDriver base class
+    // has no begin()).
     _display.turnOn();
     _screen_on = true;
     _boot_until = millis() + BOOT_SCREEN_MILLIS;
     _auto_off_at = millis() + autoOffMs();
     _next_refresh = 0;
 
-    char tmp[48];
+    // Cleaned firmware version: drop any legacy "-commithash" suffix that
+    // upstream MeshCore tooling sometimes appends. Our own short-SHA is added
+    // by renderBoot() from FIRMWARE_GIT_SHA.
+    char tmp[24];
     strncpy(tmp, firmware_version, sizeof(tmp) - 1);
     tmp[sizeof(tmp) - 1] = 0;
     char* dash = strchr(tmp, '-');
     if (dash) *dash = 0;
-    snprintf(_version_info, sizeof(_version_info), "%s (%s)", tmp, build_date);
+    strncpy(_version_info, tmp, sizeof(_version_info) - 1);
+    _version_info[sizeof(_version_info) - 1] = 0;
+    strncpy(_build_date_info, build_date, sizeof(_build_date_info) - 1);
+    _build_date_info[sizeof(_build_date_info) - 1] = 0;
 }
 
 unsigned long PeterUI::autoOffMs() const {
@@ -157,14 +167,27 @@ void PeterUI::loop() {
     }
 }
 
-void PeterUI::renderStatusBar(const char* title) {
-    char buf[24];
-    _display.setColor(DisplayDriver::GREEN);
+uint16_t PeterUI::avgBattMilliVolts() {
+    unsigned long now = millis();
+    if (_batt_filled == 0 || (long)(now - _next_batt_sample_ms) >= 0) {
+        _batt_samples_mv[_batt_sample_idx] = board.getBattMilliVolts();
+        _batt_sample_idx = (_batt_sample_idx + 1) % BATT_SAMPLE_COUNT;
+        if (_batt_filled < BATT_SAMPLE_COUNT) _batt_filled++;
+        _next_batt_sample_ms = now + 5000UL;
+    }
+    uint32_t sum = 0;
+    for (uint8_t i = 0; i < _batt_filled; i++) sum += _batt_samples_mv[i];
+    return (uint16_t)(sum / _batt_filled);
+}
+
+void PeterUI::renderStatusBar(const char* title, DisplayDriver::Color title_color) {
+    char buf[16];
+    _display.setColor(title_color);
     _display.setTextSize(1);
     _display.setCursor(0, 0);
     _display.print(title);
-    uint16_t mv = board.getBattMilliVolts();
-    snprintf(buf, sizeof(buf), "%u mV", (unsigned)mv);
+    uint16_t mv = avgBattMilliVolts();
+    snprintf(buf, sizeof(buf), "%.2fV", mv / 1000.0f);
     uint16_t w = _display.getTextWidth(buf);
     _display.setCursor(_display.width() - w, 0);
     _display.print(buf);
@@ -176,40 +199,44 @@ void PeterUI::renderBoot() {
     _display.setTextSize(2);
     const char* name = "peter";
     uint16_t w = _display.getTextWidth(name);
-    _display.setCursor((_display.width() - w) / 2, 6);
+    _display.setCursor((_display.width() - w) / 2, 4);
     _display.print(name);
+
     _display.setTextSize(1);
-    char vbuf[64];
+
+    // Line 1: version (+ optional short git SHA)
+    char vbuf[32];
 #ifdef FIRMWARE_GIT_SHA
     snprintf(vbuf, sizeof(vbuf), "%s-%s", _version_info, FIRMWARE_GIT_SHA);
 #else
     snprintf(vbuf, sizeof(vbuf), "%s", _version_info);
 #endif
     w = _display.getTextWidth(vbuf);
-    _display.setCursor((_display.width() - w) / 2, 30);
+    _display.setCursor((_display.width() - w) / 2, 26);
     _display.print(vbuf);
+
+    // Line 2: build date
+    w = _display.getTextWidth(_build_date_info);
+    _display.setCursor((_display.width() - w) / 2, 38);
+    _display.print(_build_date_info);
+
+    // Line 3: role
     const char* role = "< Repeater >";
     w = _display.getTextWidth(role);
-    _display.setCursor((_display.width() - w) / 2, 44);
+    _display.setCursor((_display.width() - w) / 2, 52);
     _display.print(role);
 }
 
 void PeterUI::renderHome() {
     char buf[24];
     const NodePrefs* np = _mesh.getNodePrefs();
-    renderStatusBar(np->node_name);
+    bool repeating = _mesh.isRepeatingEnabled();
+    renderStatusBar(repeating ? "REPEAT" : "PAUSED",
+                    repeating ? DisplayDriver::GREEN : DisplayDriver::YELLOW);
 
-    _display.setTextSize(2);
-    _display.setCursor(0, 14);
-    if (_mesh.isRepeatingEnabled()) {
-        _display.setColor(DisplayDriver::GREEN);
-        _display.print("REPEAT");
-    } else {
-        _display.setColor(DisplayDriver::YELLOW);
-        _display.print("PAUSED");
-    }
-    _display.setColor(DisplayDriver::LIGHT);
     _display.setTextSize(1);
+    _display.setCursor(0, 14);
+    _display.print(np->node_name);
 
     uint32_t up_secs = _mesh.getTotalUpTimeSecs();
     if (up_secs == 0) up_secs = millis() / 1000UL;  // fallback before mesh has accumulated time
@@ -361,17 +388,19 @@ void PeterUI::renderToast() {
 
 void PeterUI::dispatchLong() {
     switch (_screen) {
-        case SCREEN_HOME:
-            _mesh.sendSelfAdvertisement(500, /*flood=*/true);
-            showToast("Flood advert", 1500);
-            break;
-        case SCREEN_RADIO: {
+        case SCREEN_HOME: {
+            // HOME shows REPEAT/PAUSED in the status bar, so long-press here
+            // is the toggle for that state.
             bool now = !_mesh.isRepeatingEnabled();
             _mesh.setRepeatingEnabled(now);
             _leds.setRepeatingEnabled(now);
             showToast(now ? "Repeating ON" : "Repeating OFF", 1500);
             break;
         }
+        case SCREEN_RADIO:
+            _mesh.sendSelfAdvertisement(500, /*flood=*/true);
+            showToast("Flood advert", 1500);
+            break;
         case SCREEN_STATS:
             _mesh.clearStats();
             _mesh.resetEmaStats();
