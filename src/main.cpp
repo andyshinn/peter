@@ -2,11 +2,22 @@
 #include <Mesh.h>
 
 #include "PeterMesh.h"
+#include "PeterLeds.h"
+#include "PeterUI.h"
 
 StdRNG fast_rng;
 SimpleMeshTables tables;
 
 PeterMesh the_mesh(board, radio_driver, *new ArduinoMillis(), fast_rng, rtc_clock, tables);
+
+static PeterLeds peter_leds;
+
+#ifdef DISPLAY_CLASS
+static PeterUI peter_ui(display, the_mesh, peter_leds);
+static PeterEventBroadcaster<2> event_bus;
+#else
+static PeterEventBroadcaster<1> event_bus;
+#endif
 
 void halt() {
   while (1) ;
@@ -81,6 +92,15 @@ void setup() {
 
   the_mesh.begin(fs);
 
+  peter_leds.begin();
+  peter_leds.setRepeatingEnabled(the_mesh.isRepeatingEnabled());
+  event_bus.add(&peter_leds);
+#ifdef DISPLAY_CLASS
+  peter_ui.begin(FIRMWARE_BUILD_DATE, FIRMWARE_VERSION);
+  event_bus.add(&peter_ui);
+#endif
+  the_mesh.setEventListener(&event_bus);
+
   // send out initial zero hop Advertisement to the mesh
 #if ENABLE_ADVERT_ON_BOOT == 1
   the_mesh.sendSelfAdvertisement(16000, false);
@@ -130,6 +150,10 @@ void loop() {
 #endif
 
   the_mesh.loop();
+  peter_leds.loop();
+#ifdef DISPLAY_CLASS
+  peter_ui.loop();
+#endif
   sensors.loop();
   rtc_clock.tick();
 
