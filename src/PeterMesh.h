@@ -270,6 +270,22 @@ public:
   }
 #endif
 
+  // Stats accessors for UI screens
+  uint32_t getPacketsRecv() const;
+  uint32_t getPacketsSent() const;
+  uint16_t getTxQueueLen() const;
+  uint16_t getNeighborCount() const;
+  uint16_t getFloodRecv() const;
+  uint16_t getFloodSent() const;
+  uint16_t getDirectRecv() const;
+  uint16_t getDirectSent() const;
+  uint16_t getDupsFlood() const;
+  uint16_t getDupsDirect() const;
+  uint16_t getErrEvents() const;
+  uint32_t getTotalAirTimeSecs() const;
+  uint32_t getTotalUpTimeSecs() const;
+  int16_t  getNoiseFloor() const;
+
   // To check if there is pending work
   bool hasPendingWork() const;
 

@@ -1350,3 +1350,33 @@ void PeterMesh::loadPeterPrefs() {
 void PeterMesh::savePeterPrefs() {
   _peter_prefs.saveToFile(_fs, PETER_PREFS_FILE);
 }
+
+// ---------------------------------------------------------------------------
+// Stats accessors for UI screens
+// ---------------------------------------------------------------------------
+
+uint32_t PeterMesh::getPacketsRecv() const     { return radio_driver.getPacketsRecv(); }
+uint32_t PeterMesh::getPacketsSent() const     { return radio_driver.getPacketsSent(); }
+uint16_t PeterMesh::getTxQueueLen() const      { return _mgr->getOutboundTotal(); }
+uint16_t PeterMesh::getFloodRecv() const       { return getNumRecvFlood(); }
+uint16_t PeterMesh::getFloodSent() const       { return getNumSentFlood(); }
+uint16_t PeterMesh::getDirectRecv() const      { return getNumRecvDirect(); }
+uint16_t PeterMesh::getDirectSent() const      { return getNumSentDirect(); }
+uint16_t PeterMesh::getDupsFlood() const       { return ((SimpleMeshTables *)getTables())->getNumFloodDups(); }
+uint16_t PeterMesh::getDupsDirect() const      { return ((SimpleMeshTables *)getTables())->getNumDirectDups(); }
+uint16_t PeterMesh::getErrEvents() const       { return _err_flags; }
+uint32_t PeterMesh::getTotalAirTimeSecs() const{ return getTotalAirTime() / 1000; }
+uint32_t PeterMesh::getTotalUpTimeSecs() const { return uptime_millis / 1000; }
+int16_t  PeterMesh::getNoiseFloor() const      { return (int16_t)_radio->getNoiseFloor(); }
+
+uint16_t PeterMesh::getNeighborCount() const {
+#if MAX_NEIGHBOURS
+  uint16_t n = 0;
+  for (int i = 0; i < MAX_NEIGHBOURS; i++) {
+    if (neighbours[i].advert_timestamp != 0) n++;
+  }
+  return n;
+#else
+  return 0;
+#endif
+}

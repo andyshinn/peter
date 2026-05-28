@@ -155,11 +155,12 @@ void PeterUI::renderStatusBar(const char* title) {
     _display.setTextSize(1);
     _display.setCursor(0, 0);
     _display.print(title);
-    uint16_t batt_mv = 0;  // placeholder until Task 8 wires it to board
-    snprintf(buf, sizeof(buf), "%4u mV", batt_mv);
+    uint16_t mv = board.getBattMilliVolts();
+    snprintf(buf, sizeof(buf), "%u mV", (unsigned)mv);
     uint16_t w = _display.getTextWidth(buf);
     _display.setCursor(_display.width() - w, 0);
     _display.print(buf);
+    _display.setColor(DisplayDriver::LIGHT);
 }
 
 void PeterUI::renderBoot() {
@@ -179,9 +180,92 @@ void PeterUI::renderBoot() {
     _display.print(role);
 }
 
-void PeterUI::renderHome()      { renderStatusBar("HOME"); }
-void PeterUI::renderRadio()     { renderStatusBar("RADIO"); }
-void PeterUI::renderStats()     { renderStatusBar("STATS"); }
+void PeterUI::renderHome() {
+    char buf[24];
+    const NodePrefs* np = _mesh.getNodePrefs();
+    renderStatusBar(np->node_name);
+
+    _display.setTextSize(2);
+    _display.setCursor(0, 14);
+    if (_mesh.isRepeatingEnabled()) {
+        _display.setColor(DisplayDriver::GREEN);
+        _display.print("REPEAT");
+    } else {
+        _display.setColor(DisplayDriver::YELLOW);
+        _display.print("PAUSED");
+    }
+    _display.setColor(DisplayDriver::LIGHT);
+    _display.setTextSize(1);
+
+    uint32_t up_secs = _mesh.getTotalUpTimeSecs();
+    if (up_secs == 0) up_secs = millis() / 1000UL;  // fallback before mesh has accumulated time
+    uint32_t d = up_secs / 86400UL;
+    uint32_t h = (up_secs / 3600UL) % 24;
+    snprintf(buf, sizeof(buf), "UP    %ud %uh", (unsigned)d, (unsigned)h);
+    _display.setCursor(0, 36); _display.print(buf);
+
+    snprintf(buf, sizeof(buf), "RX/TX %lu/%lu",
+             (unsigned long)_mesh.getPacketsRecv(),
+             (unsigned long)_mesh.getPacketsSent());
+    _display.setCursor(0, 46); _display.print(buf);
+
+    snprintf(buf, sizeof(buf), "QUEUE %u", (unsigned)_mesh.getTxQueueLen());
+    _display.setCursor(0, 56); _display.print(buf);
+}
+
+void PeterUI::renderRadio() {
+    char buf[24];
+    renderStatusBar("RADIO");
+    const NodePrefs* np = _mesh.getNodePrefs();
+
+    snprintf(buf, sizeof(buf), "FREQ   %06.3f", np->freq);
+    _display.setCursor(0, 12); _display.print(buf);
+
+    snprintf(buf, sizeof(buf), "SF/CR  %u / %u", (unsigned)np->sf, (unsigned)np->cr);
+    _display.setCursor(0, 22); _display.print(buf);
+
+    snprintf(buf, sizeof(buf), "BW/PW  %u / %ddBm",
+             (unsigned)np->bw, (int)np->tx_power_dbm);
+    _display.setCursor(0, 32); _display.print(buf);
+
+    if (_mesh.getEmaRssi() < 0.0f) {
+        snprintf(buf, sizeof(buf), "RX     %+.0f / %+.1f",
+                 _mesh.getEmaRssi(), _mesh.getEmaSnr());
+    } else {
+        snprintf(buf, sizeof(buf), "RX     --");
+    }
+    _display.setCursor(0, 42); _display.print(buf);
+
+    snprintf(buf, sizeof(buf), "NOISE  %d dBm", (int)_mesh.getNoiseFloor());
+    _display.setCursor(0, 52); _display.print(buf);
+}
+
+void PeterUI::renderStats() {
+    char buf[28];
+    renderStatusBar("STATS");
+
+    snprintf(buf, sizeof(buf), "FLOOD R/S %u/%u",
+             (unsigned)_mesh.getFloodRecv(), (unsigned)_mesh.getFloodSent());
+    _display.setCursor(0, 12); _display.print(buf);
+
+    snprintf(buf, sizeof(buf), "DIRECT R/S %u/%u",
+             (unsigned)_mesh.getDirectRecv(), (unsigned)_mesh.getDirectSent());
+    _display.setCursor(0, 22); _display.print(buf);
+
+    snprintf(buf, sizeof(buf), "DUPS f/d %u/%u",
+             (unsigned)_mesh.getDupsFlood(), (unsigned)_mesh.getDupsDirect());
+    _display.setCursor(0, 32); _display.print(buf);
+
+    snprintf(buf, sizeof(buf), "ERR     %u",
+             (unsigned)_mesh.getErrEvents());
+    _display.setCursor(0, 42); _display.print(buf);
+
+    uint32_t up = _mesh.getTotalUpTimeSecs();
+    uint32_t air = _mesh.getTotalAirTimeSecs();
+    float pct = (up > 0) ? (100.0f * air / up) : 0.0f;
+    snprintf(buf, sizeof(buf), "AIRTIME %.1f %%", pct);
+    _display.setCursor(0, 52); _display.print(buf);
+}
 void PeterUI::renderNeighbors() { renderStatusBar("NEIGHBORS"); }
 void PeterUI::renderSleep()     { renderStatusBar("SCREEN SLEEP"); }
 void PeterUI::renderPower()     { renderStatusBar("POWER"); }
