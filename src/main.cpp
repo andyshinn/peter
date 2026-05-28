@@ -167,9 +167,15 @@ void setup() {
   Bluefruit.autoConnLed(false);
 #endif
 
-  // Long boot delay so the operator can attach a serial monitor and observe
-  // the self-test output from the very first line.
-  delay(5000);
+  // Boot countdown — printing once per second so once the host's USB CDC
+  // enumerates, the operator sees the device is alive and has a clear cue
+  // for when the self-test will run.
+  for (int i = 10; i > 0; i--) {
+    Serial.print("peter debug boot... ");
+    Serial.print(i);
+    Serial.println("s to self-test");
+    delay(1000);
+  }
 
   peter_self_test();
 
