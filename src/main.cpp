@@ -1,9 +1,110 @@
 #include <Arduino.h>   // needed for PlatformIO
 #include <Mesh.h>
+#include <Wire.h>
 
 #include "PeterMesh.h"
 #include "PeterLeds.h"
 #include "PeterUI.h"
+
+// --- debug/self-test patch -------------------------------------------------
+// One-shot hardware diagnostic. Runs once at boot before normal init so any
+// crashes during radio_init / display init don't hide the readings. Revert
+// this block before merging — see debug/self-test branch.
+static void peter_self_test() {
+  Serial.println();
+  Serial.println("===== peter self-test =====");
+
+  // Variant-reported LED config
+#ifdef LED_STATE_ON
+  Serial.print("LED_STATE_ON = "); Serial.println(LED_STATE_ON);
+#endif
+#ifdef LED_RED
+  Serial.print("LED_RED      = pin "); Serial.println(LED_RED);
+#endif
+#ifdef LED_GREEN
+  Serial.print("LED_GREEN    = pin "); Serial.println(LED_GREEN);
+#endif
+#ifdef LED_BLUE
+  Serial.print("LED_BLUE     = pin "); Serial.println(LED_BLUE);
+#endif
+#ifdef P_LORA_TX_LED
+  Serial.print("P_LORA_TX_LED= pin "); Serial.println(P_LORA_TX_LED);
+#endif
+#ifdef PIN_USER_BTN
+  Serial.print("PIN_USER_BTN = pin "); Serial.println(PIN_USER_BTN);
+#endif
+#ifdef PIN_WIRE_SDA
+  Serial.print("PIN_WIRE_SDA = pin "); Serial.println(PIN_WIRE_SDA);
+#endif
+#ifdef PIN_WIRE_SCL
+  Serial.print("PIN_WIRE_SCL = pin "); Serial.println(PIN_WIRE_SCL);
+#endif
+
+  // LED sweep: drive each LED pin ON (per LED_STATE_ON) for 800ms.
+  // Watch the board and note which color lights up at each step.
+  const int sweep_pins[] = { 11, 12, 13 };
+  for (int i = 0; i < 3; i++) {
+    int pin = sweep_pins[i];
+    pinMode(pin, OUTPUT);
+    Serial.print("LED sweep: pin "); Serial.print(pin);
+    Serial.print(" -> ON (LED_STATE_ON="); Serial.print(LED_STATE_ON); Serial.println(")");
+    digitalWrite(pin, LED_STATE_ON);
+    delay(800);
+    digitalWrite(pin, !LED_STATE_ON);
+    delay(200);
+  }
+
+  // Button: read raw state. With INPUT_PULLUP and an active-low button, this
+  // should read HIGH (1) when released. Press and hold while booting to read LOW (0).
+#ifdef PIN_USER_BTN
+  pinMode(PIN_USER_BTN, INPUT_PULLUP);
+  delay(5);
+  int btn0 = digitalRead(PIN_USER_BTN);
+  Serial.print("PIN_USER_BTN initial read (INPUT_PULLUP) = ");
+  Serial.println(btn0);
+#endif
+
+  // I2C bus scan. Will discover any I2C device the OLED might actually be at.
+  Serial.println("I2C scan...");
+  Wire.begin();
+  int found = 0;
+  for (uint8_t addr = 0x03; addr <= 0x77; addr++) {
+    Wire.beginTransmission(addr);
+    uint8_t err = Wire.endTransmission();
+    if (err == 0) {
+      Serial.print("  found device at 0x");
+      if (addr < 0x10) Serial.print('0');
+      Serial.println(addr, HEX);
+      found++;
+    }
+  }
+  if (found == 0) {
+    Serial.println("  no I2C devices responded (check wiring or PIN_WIRE_SDA/SCL)");
+  } else {
+    Serial.print("  total: "); Serial.println(found);
+  }
+
+  // Display.begin(): try the SSD1306 init explicitly so we know whether
+  // the OLED itself comes up. Print return value and bus state after.
+#ifdef DISPLAY_CLASS
+  Serial.print("display.begin() ... ");
+  bool ok = display.begin();
+  Serial.println(ok ? "TRUE (display reports OK)" : "FALSE (display init failed)");
+  if (ok) {
+    display.startFrame();
+    display.setCursor(0, 0);
+    display.print("SELFTEST");
+    display.endFrame();
+    Serial.println("  wrote 'SELFTEST' to the display");
+  }
+#else
+  Serial.println("display: DISPLAY_CLASS not defined for this build");
+#endif
+
+  Serial.println("===== self-test done =====");
+  Serial.println();
+}
+// --- end debug/self-test ---------------------------------------------------
 
 StdRNG fast_rng;
 SimpleMeshTables tables;
@@ -36,7 +137,9 @@ static unsigned long userBtnDownAt = 0;
 
 void setup() {
   Serial.begin(115200);
-  delay(1000);
+  delay(2500);   // longer wait so the host USB CDC enumerates before we print
+
+  peter_self_test();
 
   board.begin();
 
