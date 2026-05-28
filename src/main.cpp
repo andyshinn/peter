@@ -41,18 +41,35 @@ static void peter_self_test() {
 #endif
 
   // LED sweep: drive each LED pin ON (per LED_STATE_ON) for 800ms.
-  // Watch the board and note which color lights up at each step.
+  // The three LEDs share one RGB package, so we explicitly drive ALL pins
+  // OFF before each blink and add a 1s dark gap after, so the colors are
+  // clearly separable visually.
   const int sweep_pins[] = { 11, 12, 13 };
+  for (int p : sweep_pins) {
+    pinMode(p, OUTPUT);
+    digitalWrite(p, !LED_STATE_ON);   // off
+  }
+  delay(500);   // settling before first blink
+
   for (int i = 0; i < 3; i++) {
     int pin = sweep_pins[i];
-    pinMode(pin, OUTPUT);
+
+    // Belt-and-suspenders: explicitly drive everything OFF before lighting one
+    for (int p : sweep_pins) digitalWrite(p, !LED_STATE_ON);
+    delay(50);
+
     Serial.print("LED sweep: pin "); Serial.print(pin);
     Serial.print(" -> ON (LED_STATE_ON="); Serial.print(LED_STATE_ON); Serial.println(")");
     digitalWrite(pin, LED_STATE_ON);
     delay(800);
     digitalWrite(pin, !LED_STATE_ON);
-    delay(200);
+
+    // Long dark gap so the user can prepare for the next color
+    delay(1000);
   }
+
+  // Final state: all LEDs off
+  for (int p : sweep_pins) digitalWrite(p, !LED_STATE_ON);
 
   // Button: read raw state. With INPUT_PULLUP and an active-low button, this
   // should read HIGH (1) when released. Press and hold while booting to read LOW (0).
