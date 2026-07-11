@@ -13,6 +13,7 @@ public:
     enum Screen : uint8_t {
         SCREEN_HOME = 0,
         SCREEN_RADIO,
+        SCREEN_MESH,
         SCREEN_STATS,
         SCREEN_NEIGHBORS,
         SCREEN_SLEEP,
@@ -53,6 +54,7 @@ private:
     void renderBoot();
     void renderHome();
     void renderRadio();
+    void renderMesh();
     void renderStats();
     void renderNeighbors();
     void renderSleep();
