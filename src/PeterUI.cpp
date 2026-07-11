@@ -150,6 +150,7 @@ void PeterUI::loop() {
             switch (_screen) {
                 case SCREEN_HOME:      renderHome();      break;
                 case SCREEN_RADIO:     renderRadio();     break;
+                case SCREEN_MESH:      renderMesh();      break;
                 case SCREEN_STATS:     renderStats();     break;
                 case SCREEN_NEIGHBORS: renderNeighbors(); break;
                 case SCREEN_SLEEP:     renderSleep();     break;
@@ -279,6 +280,25 @@ void PeterUI::renderRadio() {
 
     snprintf(buf, sizeof(buf), "NOISE  %d dBm", (int)_mesh.getNoiseFloor());
     _display.setCursor(0, 52); _display.print(buf);
+}
+
+void PeterUI::renderMesh() {
+    char buf[24];
+    renderStatusBar("MESH");
+    const NodePrefs* np = _mesh.getNodePrefs();
+
+    snprintf(buf, sizeof(buf), "FLOOD    %u", (unsigned)np->flood_max);
+    _display.setCursor(0, 12); _display.print(buf);
+
+    snprintf(buf, sizeof(buf), "UNSCOPED %u", (unsigned)np->flood_max_unscoped);
+    _display.setCursor(0, 22); _display.print(buf);
+
+    snprintf(buf, sizeof(buf), "ADVERT   %u", (unsigned)np->flood_max_advert);
+    _display.setCursor(0, 32); _display.print(buf);
+
+    snprintf(buf, sizeof(buf), "ADV INT  %um / %uh",
+             (unsigned)(np->advert_interval * 2), (unsigned)np->flood_advert_interval);
+    _display.setCursor(0, 42); _display.print(buf);
 }
 
 void PeterUI::renderStats() {
